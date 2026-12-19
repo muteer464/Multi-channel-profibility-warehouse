@@ -1,0 +1,77 @@
+// =====================================================================
+// Power BI measures for the Multi-Channel Profitability dashboard
+// Table names (renamed inside Power BI): ProfitLines, Fees, Refunds, Ads,
+// DimDate, DimChannel, DimProduct, DimFeeType, DimCampaign
+// Create each with: right-click ProfitLines > New measure, paste one block.
+// Format: money = #,0   percent = 0.0%   ratio = 0.00
+// =====================================================================
+
+// ---- Core money measures (home table: ProfitLines) --------------------
+Gross Revenue     = SUM ( ProfitLines[gross_revenue] )
+Discounts         = SUM ( ProfitLines[discount_amount] )
+Net Revenue       = [Gross Revenue] - [Discounts]
+Shipping Charged  = SUM ( ProfitLines[shipping_charged] )
+COGS              = SUM ( ProfitLines[cogs_amount] )
+Total Fees        = SUM ( ProfitLines[total_fees] )
+Refund Cost       = SUM ( ProfitLines[total_refunds] )
+Profit Before Ads = SUM ( ProfitLines[net_profit_before_ads] )
+Order Lines       = COUNTROWS ( ProfitLines )
+
+// ---- Advertising (filters by channel and date only) -------------------
+Ad Spend = SUM ( Ads[spend] )
+Ad Sales = SUM ( Ads[ad_sales] )
+
+// ---- Profit and margins ------------------------------------------------
+Net Profit          = [Profit Before Ads] - [Ad Spend]
+Net Margin %        = DIVIDE ( [Net Profit], [Net Revenue] )
+Margin Before Ads % = DIVIDE ( [Profit Before Ads], [Net Revenue] )
+Share of Total Profit % =
+    DIVIDE ( [Net Profit], CALCULATE ( [Net Profit], ALL ( DimChannel ) ) )
+
+// ---- Cost ratios (percent of net revenue) ------------------------------
+Fee % of Revenue    = DIVIDE ( [Total Fees], [Net Revenue] )
+Refund % of Revenue = DIVIDE ( [Refund Cost], [Net Revenue] )
+Ad % of Revenue     = DIVIDE ( [Ad Spend], [Net Revenue] )
+Discount % of Gross = DIVIDE ( [Discounts], [Gross Revenue] )
+Net Fee Burden %    = DIVIDE ( [Total Fees] - [Shipping Charged], [Net Revenue] )
+
+// ---- Advertising efficiency ---------------------------------------------
+ROAS   = DIVIDE ( [Ad Sales], [Ad Spend] )
+ACoS % = DIVIDE ( [Ad Spend], [Ad Sales] )
+
+// ---- Refund rate: use by channel / month only (Refunds has no product link)
+Refund Rate % = DIVIDE ( COUNTROWS ( Refunds ), [Order Lines] )
+
+// ---- Fee analysis (uses the Fees table so DimFeeType can split it) ------
+Fee Amount = SUM ( Fees[fee_amount] )
+Fee Amount % of Net Revenue = DIVIDE ( [Fee Amount], [Net Revenue] )
+Fulfilment Cost =
+    CALCULATE ( SUM ( Fees[fee_amount] ), DimFeeType[fee_category] = "Fulfilment" )
+
+// ---- Month-over-month change (needs DimDate marked as date table) --------
+Net Profit Prev Month =
+    CALCULATE ( [Net Profit], DATEADD ( DimDate[full_date], -1, MONTH ) )
+Net Profit MoM % =
+    DIVIDE ( [Net Profit] - [Net Profit Prev Month], [Net Profit Prev Month] )
+
+// ---- Profit waterfall (Overview page) -----------------------------------
+// 1) Modeling > New table, paste this:
+Waterfall =
+DATATABLE (
+    "Step", STRING,
+    "Order", INTEGER,
+    { { "Net revenue", 1 }, { "Shipping charged", 2 }, { "Cost of goods", 3 },
+      { "Fees", 4 }, { "Refunds", 5 }, { "Ads", 6 } }
+)
+// 2) Select Waterfall[Step] > Column tools > Sort by column > Order.
+// 3) New measure (the waterfall chart adds the final Net profit bar itself):
+Waterfall Amount =
+SWITCH (
+    SELECTEDVALUE ( Waterfall[Step] ),
+    "Net revenue",      [Net Revenue],
+    "Shipping charged", [Shipping Charged],
+    "Cost of goods",    -[COGS],
+    "Fees",             -[Total Fees],
+    "Refunds",          -[Refund Cost],
+    "Ads",              -[Ad Spend]
+)

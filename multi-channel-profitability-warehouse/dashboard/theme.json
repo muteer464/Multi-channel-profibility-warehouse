@@ -1,0 +1,10 @@
+{
+  "name": "Channel Profit Simple",
+  "dataColors": ["#4F8EF7", "#F5A623", "#2EC4A6", "#EF5D7A", "#8E6BD8", "#1F3A5F", "#8A93A3", "#2E9E6B"],
+  "background": "#FFFFFF",
+  "foreground": "#1C2330",
+  "tableAccent": "#1F3A5F",
+  "good": "#2E9E6B",
+  "neutral": "#F5A623",
+  "bad": "#D64550"
+}
